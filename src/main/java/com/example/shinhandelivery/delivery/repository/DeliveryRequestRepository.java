@@ -3,6 +3,7 @@ package com.example.shinhandelivery.delivery.repository;
 import com.example.shinhandelivery.delivery.entity.DeliveryRequest;
 import com.example.shinhandelivery.delivery.entity.DeliveryStatus;
 import jakarta.persistence.LockModeType;
+import jakarta.persistence.QueryHint;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -11,6 +12,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.repository.query.Param;
 
 /** DeliveryRequest 엔티티에 대한 JPA 저장소. */
@@ -18,6 +20,9 @@ public interface DeliveryRequestRepository extends JpaRepository<DeliveryRequest
 
   /** 여러 차량이 동시에 같은 배송 요청을 수락(매칭)하려 할 때를 대비해 비관적 쓰기 락으로 조회한다. */
   @Lock(LockModeType.PESSIMISTIC_WRITE)
+  // ADR-0006 - 잠금 대기 한도 3초. 없으면 DB 기본값(MariaDB 50초)만큼 요청이 멈춘 뒤 500으로 끝났다.
+  // 동시 수락 200건에서도 가장 늦은 요청이 0.5초 안에 끝나, 정상 경합은 이 한도에 닿지 않는다.
+  @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "3000"))
   @Query("select d from DeliveryRequest d where d.id = :id")
   Optional<DeliveryRequest> findByIdForUpdate(@Param("id") Long id);
 

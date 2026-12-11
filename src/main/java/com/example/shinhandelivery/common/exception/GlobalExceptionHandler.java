@@ -1,8 +1,12 @@
 package com.example.shinhandelivery.common.exception;
 
+import jakarta.persistence.LockTimeoutException;
+import jakarta.persistence.PessimisticLockException;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -111,6 +115,23 @@ public class GlobalExceptionHandler {
     ErrorCode errorCode = ErrorCode.INVALID_INPUT_VALUE;
     ErrorResponse response = ErrorResponse.of(errorCode, e.getMessage());
     return new ResponseEntity<>(response, errorCode.getHttpStatus());
+  }
+
+  /**
+   * 비관적 락 대기 한도를 넘긴 예외를 처리합니다(ADR-0006). 다른 트랜잭션이 같은 행을 오래 잡고 있을 때 요청이 DB 기본값(50초)만큼 멈춘 뒤 500으로 끝나지
+   * 않도록, 한도(3초) 안에서 503과 재시도 안내로 바로 응답합니다. 409는 화면에서 "이미 배차됨"으로 해석하므로 쓰지 않습니다.
+   */
+  @ExceptionHandler({
+    PessimisticLockingFailureException.class,
+    LockTimeoutException.class,
+    PessimisticLockException.class
+  })
+  protected ResponseEntity<ErrorResponse> handleLockWaitTimeout(Exception e) {
+    log.warn("Lock wait timeout: {}", e.getMessage());
+    ErrorCode errorCode = ErrorCode.LOCK_WAIT_TIMEOUT;
+    return ResponseEntity.status(errorCode.getHttpStatus())
+        .header(HttpHeaders.RETRY_AFTER, "1")
+        .body(ErrorResponse.of(errorCode));
   }
 
   /** 기타 미처 처리하지 못한 모든 런타임/서버 예외(Exception)를 포착하여 500 응답으로 변환합니다. */

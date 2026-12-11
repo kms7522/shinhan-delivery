@@ -3,11 +3,13 @@ package com.example.shinhandelivery.vehicle.repository;
 import com.example.shinhandelivery.vehicle.entity.Vehicle;
 import com.example.shinhandelivery.vehicle.entity.VehicleStatus;
 import jakarta.persistence.LockModeType;
+import jakarta.persistence.QueryHint;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.repository.query.Param;
 
 /** Vehicle 엔티티에 대한 JPA 저장소. */
@@ -15,6 +17,9 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
 
   /** 차량 배정(매칭) 시 동시성 제어를 위해 비관적 쓰기 락으로 차량을 조회한다. */
   @Lock(LockModeType.PESSIMISTIC_WRITE)
+  // ADR-0006 - 잠금 대기 한도 3초. 없으면 DB 기본값(MariaDB 50초)만큼 요청이 멈춘 뒤 500으로 끝났다.
+  // 동시 수락 200건에서도 가장 늦은 요청이 0.5초 안에 끝나, 정상 경합은 이 한도에 닿지 않는다.
+  @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "3000"))
   @Query("select v from Vehicle v where v.id = :id")
   Optional<Vehicle> findByIdForUpdate(@Param("id") Long id);
 

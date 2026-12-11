@@ -18,6 +18,8 @@ public enum ErrorCode {
   ACCESS_DENIED(HttpStatus.FORBIDDEN, "C007", "접근 권한이 없습니다."),
   INVALID_LOCATION_TARGET(HttpStatus.BAD_REQUEST, "C008", "목적지 위치 정보는 필수입니다."),
   INVALID_LOCATION_COORDINATES(HttpStatus.BAD_REQUEST, "C009", "위도/경도 좌표 범위가 유효하지 않습니다."),
+  LOCK_WAIT_TIMEOUT(
+      HttpStatus.SERVICE_UNAVAILABLE, "C010", "다른 요청이 같은 항목을 처리하고 있습니다. 잠시 후 다시 시도해 주세요."),
 
   // Member Domain Errors
   MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "M001", "존재하지 않는 회원입니다."),

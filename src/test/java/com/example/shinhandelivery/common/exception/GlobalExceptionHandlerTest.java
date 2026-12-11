@@ -8,6 +8,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
+import org.springframework.dao.CannotAcquireLockException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -162,5 +164,23 @@ class GlobalExceptionHandlerTest {
     assertThat(body.getStatus()).isEqualTo(500);
     assertThat(body.getCode()).isEqualTo("C003");
     assertThat(body.getMessage()).isEqualTo("서버 내부 오류가 발생했습니다.");
+  }
+
+  @Test
+  @DisplayName("비관적 락 대기 한도를 넘기면 500이 아니라 503과 재시도 안내(C010, Retry-After)로 응답한다")
+  void handleLockWaitTimeoutReturns503WithRetryAfter() {
+    // given — Spring이 MariaDB 'Lock wait timeout exceeded'를 번역한 예외
+    CannotAcquireLockException exception =
+        new CannotAcquireLockException("Lock wait timeout exceeded; try restarting transaction");
+
+    // when
+    ResponseEntity<ErrorResponse> responseEntity = handler.handleLockWaitTimeout(exception);
+
+    // then
+    assertThat(responseEntity.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+    assertThat(responseEntity.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isEqualTo("1");
+    ErrorResponse body = responseEntity.getBody();
+    assertThat(body).isNotNull();
+    assertThat(body.getCode()).isEqualTo("C010");
   }
 }
