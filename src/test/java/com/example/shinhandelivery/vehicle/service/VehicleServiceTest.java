@@ -3,6 +3,8 @@ package com.example.shinhandelivery.vehicle.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyDouble;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 import com.example.shinhandelivery.common.domain.Location;
@@ -255,8 +257,15 @@ class VehicleServiceTest {
             .status(VehicleStatus.AVAILABLE)
             .build();
 
-    when(vehicleRepository.findByStatusAndMaxWeightGreaterThanEqualAndMaxDistanceGreaterThanEqual(
-            VehicleStatus.AVAILABLE, 10.0, 5.0))
+    // DB 사각형 조회가 모서리 근처의 먼 차량까지 돌려줘도, 정확한 반경(하버사인)으로 다시 거르는지 확인한다.
+    when(vehicleRepository.findCapableWithinBounds(
+            eq(VehicleStatus.AVAILABLE),
+            eq(10.0),
+            eq(5.0),
+            anyDouble(),
+            anyDouble(),
+            anyDouble(),
+            anyDouble()))
         .thenReturn(List.of(nearbyVehicle, farVehicle));
 
     List<Vehicle> candidates = vehicleService.findOfferCandidates(10.0, 5.0, pickupLocation);

@@ -1,5 +1,6 @@
 package com.example.shinhandelivery.delivery.service;
 
+import com.example.shinhandelivery.common.domain.GeoBounds;
 import com.example.shinhandelivery.common.domain.Location;
 import com.example.shinhandelivery.common.exception.BusinessException;
 import com.example.shinhandelivery.common.exception.EntityNotFoundException;
@@ -60,11 +61,19 @@ public class DeliveryMatchingService {
     double currentLon = longitude != null ? longitude : vehicle.getLongitude();
     double searchRadius = radiusKm != null ? radiusKm : VehicleService.DEFAULT_OFFER_RADIUS_KM;
 
-    List<DeliveryRequest> capableDeliveries =
-        deliveryRequestRepository.findByStatusAndWeightLessThanEqualAndDistanceLessThanEqual(
-            DeliveryStatus.REQUESTED, vehicle.getMaxWeight(), vehicle.getMaxDistance());
-
     Location courierLocation = Location.of(currentLat, currentLon);
+
+    // 전국의 대기 주문을 모두 읽지 않도록 검색 반경을 감싸는 사각형으로 DB에서 먼저 좁힌다.
+    GeoBounds bounds = GeoBounds.around(courierLocation, searchRadius);
+    List<DeliveryRequest> capableDeliveries =
+        deliveryRequestRepository.findCapableWithinBounds(
+            DeliveryStatus.REQUESTED,
+            vehicle.getMaxWeight(),
+            vehicle.getMaxDistance(),
+            bounds.minLatitude(),
+            bounds.maxLatitude(),
+            bounds.minLongitude(),
+            bounds.maxLongitude());
 
     return capableDeliveries.stream()
         .map(

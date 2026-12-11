@@ -29,6 +29,24 @@ public interface DeliveryRequestRepository extends JpaRepository<DeliveryRequest
       DeliveryStatus status, double weight, double distance);
 
   /**
+   * 차량이 감당할 수 있는(무게·거리 이하) 주어진 상태의 배송 요청 중, 픽업 위치가 위도·경도 사각형 안에 있는 것만 조회한다(배송원 대기 콜 목록용). 상태 + 픽업
+   * 위도 인덱스(V33)로 범위를 좁히며, 정확한 반경 판정은 호출하는 쪽에서 한다.
+   */
+  @Query(
+      "select d from DeliveryRequest d where d.status = :status"
+          + " and d.weight <= :maxWeight and d.distance <= :maxDistance"
+          + " and d.pickupLocation.latitude between :minLat and :maxLat"
+          + " and d.pickupLocation.longitude between :minLon and :maxLon")
+  List<DeliveryRequest> findCapableWithinBounds(
+      @Param("status") DeliveryStatus status,
+      @Param("maxWeight") double maxWeight,
+      @Param("maxDistance") double maxDistance,
+      @Param("minLat") double minLat,
+      @Param("maxLat") double maxLat,
+      @Param("minLon") double minLon,
+      @Param("maxLon") double maxLon);
+
+  /**
    * 로그인 회원 본인의 배송 요청을 최신순으로 페이징 조회한다(배송 내역 목록용). created_at이 동률(백필된 레거시 행 등)이어도 페이징이 흔들리지 않도록 id를
    * 2차 정렬 기준으로 사용한다.
    */

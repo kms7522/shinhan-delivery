@@ -3,6 +3,8 @@ package com.example.shinhandelivery.delivery.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyDouble;
+import static org.mockito.ArgumentMatchers.doubleThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
@@ -103,8 +105,14 @@ class DeliveryMatchingServiceTest {
     given(memberService.getById(courierId)).willReturn(courier);
     given(vehicleService.getActiveVehicle(courierId)).willReturn(vehicle);
     given(
-            deliveryRequestRepository.findByStatusAndWeightLessThanEqualAndDistanceLessThanEqual(
-                DeliveryStatus.REQUESTED, vehicle.getMaxWeight(), vehicle.getMaxDistance()))
+            deliveryRequestRepository.findCapableWithinBounds(
+                eq(DeliveryStatus.REQUESTED),
+                eq(vehicle.getMaxWeight()),
+                eq(vehicle.getMaxDistance()),
+                anyDouble(),
+                anyDouble(),
+                anyDouble(),
+                anyDouble()))
         .willReturn(List.of(nearRequest, farRequest));
 
     // 가까운 주문은 1.0km, 먼 주문은 10.0km로 모킹
@@ -146,8 +154,14 @@ class DeliveryMatchingServiceTest {
     given(memberService.getById(courierId)).willReturn(courier);
     given(vehicleService.getActiveVehicle(courierId)).willReturn(bicycle);
     given(
-            deliveryRequestRepository.findByStatusAndWeightLessThanEqualAndDistanceLessThanEqual(
-                DeliveryStatus.REQUESTED, bicycle.getMaxWeight(), bicycle.getMaxDistance()))
+            deliveryRequestRepository.findCapableWithinBounds(
+                eq(DeliveryStatus.REQUESTED),
+                eq(bicycle.getMaxWeight()),
+                eq(bicycle.getMaxDistance()),
+                anyDouble(),
+                anyDouble(),
+                anyDouble(),
+                anyDouble()))
         .willReturn(List.of());
 
     // when
@@ -156,9 +170,16 @@ class DeliveryMatchingServiceTest {
 
     // then: 대형(500kg) 주문은 애초에 리포지토리 조회 조건에 안 맞아 결과에 없음 — 자바 스트림에서 걸러낸 게 아니라 쿼리 자체가 걸러줬는지 확인
     assertThat(result).isEmpty();
+    // 조회 범위는 배송원 위치(37.5665, 126.9780)를 중심으로 반경 3km를 감싸는 사각형이어야 한다.
     verify(deliveryRequestRepository)
-        .findByStatusAndWeightLessThanEqualAndDistanceLessThanEqual(
-            eq(DeliveryStatus.REQUESTED), eq(bicycle.getMaxWeight()), eq(bicycle.getMaxDistance()));
+        .findCapableWithinBounds(
+            eq(DeliveryStatus.REQUESTED),
+            eq(bicycle.getMaxWeight()),
+            eq(bicycle.getMaxDistance()),
+            doubleThat(minLat -> minLat < 37.5665 && minLat > 37.53),
+            doubleThat(maxLat -> maxLat > 37.5665 && maxLat < 37.60),
+            doubleThat(minLon -> minLon < 126.9780 && minLon > 126.94),
+            doubleThat(maxLon -> maxLon > 126.9780 && maxLon < 127.02));
   }
 
   @Test

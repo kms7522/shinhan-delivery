@@ -22,6 +22,24 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
   List<Vehicle> findByStatusAndMaxWeightGreaterThanEqualAndMaxDistanceGreaterThanEqual(
       VehicleStatus status, double weight, double distance);
 
+  /**
+   * 주어진 상태이면서 무게·거리를 감당 가능한 차량 중, 현재 위치가 위도·경도 사각형 안에 있는 것만 조회한다(신규 배송요청의 오퍼 후보용). 상태 + 위도
+   * 인덱스(V33)로 범위를 좁히며, 정확한 반경 판정은 호출하는 쪽에서 한다.
+   */
+  @Query(
+      "select v from Vehicle v where v.status = :status"
+          + " and v.maxWeight >= :weight and v.maxDistance >= :distance"
+          + " and v.location.latitude between :minLat and :maxLat"
+          + " and v.location.longitude between :minLon and :maxLon")
+  List<Vehicle> findCapableWithinBounds(
+      @Param("status") VehicleStatus status,
+      @Param("weight") double weight,
+      @Param("distance") double distance,
+      @Param("minLat") double minLat,
+      @Param("maxLat") double maxLat,
+      @Param("minLon") double minLon,
+      @Param("maxLon") double maxLon);
+
   List<Vehicle> findAllByMemberId(Long memberId);
 
   List<Vehicle> findAllByMemberIdOrderByIdDesc(Long memberId);

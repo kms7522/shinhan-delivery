@@ -1,5 +1,6 @@
 package com.example.shinhandelivery.vehicle.service;
 
+import com.example.shinhandelivery.common.domain.GeoBounds;
 import com.example.shinhandelivery.common.domain.Location;
 import com.example.shinhandelivery.common.exception.BusinessException;
 import com.example.shinhandelivery.common.exception.EntityNotFoundException;
@@ -121,9 +122,17 @@ public class VehicleService {
   @Transactional(readOnly = true)
   public List<Vehicle> findOfferCandidates(
       double weight, double distance, Location pickupLocation) {
+    // 전국의 배정 가능 차량을 모두 읽지 않도록 반경을 감싸는 사각형으로 DB에서 먼저 좁힌다.
+    GeoBounds bounds = GeoBounds.around(pickupLocation, DEFAULT_OFFER_RADIUS_KM);
     return vehicleRepository
-        .findByStatusAndMaxWeightGreaterThanEqualAndMaxDistanceGreaterThanEqual(
-            VehicleStatus.AVAILABLE, weight, distance)
+        .findCapableWithinBounds(
+            VehicleStatus.AVAILABLE,
+            weight,
+            distance,
+            bounds.minLatitude(),
+            bounds.maxLatitude(),
+            bounds.minLongitude(),
+            bounds.maxLongitude())
         .stream()
         .filter(
             vehicle ->
